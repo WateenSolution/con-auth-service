@@ -1,0 +1,133 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum TokenType {
+  access // short-lived API token
+  refresh // long-lived token to issue new access
+  invite // contract / company invites
+  verify // email/phone verification
+  reset // password reset
+  api_key // service-to-service auth
+}
+
+enum UserType {
+  user
+  guest
+}
+
+enum ModuleType {
+  contract
+  payment
+  member
+}
+
+enum LogModuleType {
+  authentication
+  data_management
+  system
+  notification
+  payment
+  contract
+  member
+  subscription
+  user_management
+}
+
+model Token {
+  id         BigInt      @id @default(autoincrement())
+  userId     BigInt?
+  userType   UserType
+  tokenType  TokenType
+  moduleType ModuleType?
+  token      String // actual JWT or bearer
+  companyId  BigInt?
+  jti        String      @unique
+  status     String      @default("active") // could also be an enum if values are fixed
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  deletedAt  DateTime?
+
+  @@index([userId, userType])
+  @@index([tokenType])
+  @@index([jti])
+  @@map("tokens")
+}
+
+model DeviceHistory {
+  id BigInt @id @default(autoincrement())
+
+  userId       BigInt?
+  companyId    BigInt?
+  isEnterprise Boolean @default(false)
+
+  // Device & Browser Information
+  deviceType   String? // e.g., Desktop, Mobile, Tablet
+  os           String? // e.g., Windows 11, iOS 18
+  browser      String? // e.g., Chrome 130
+  browserAgent String? // full user-agent string
+
+  // IP & Geo Information
+  ipAddress String?
+  city      String?
+  region    String?
+  country   String?
+  latitude  Float?
+  longitude Float?
+
+  // Session Information
+  isActive    Boolean   @default(true)
+  isNewDevice Boolean   @default(false)
+  status      String? // e.g., "SUCCESS" | "FAILED" | "LOCKED"
+  loggedInAt  DateTime  @default(now())
+  loggedOutAt DateTime?
+
+  // Timestamps
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  deletedAt DateTime?
+  eventLogs EventLog[]
+
+  @@unique([userId, ipAddress, browserAgent, isEnterprise])
+  @@index([userId])
+  @@index([companyId])
+  @@index([ipAddress])
+  @@map("device_history")
+}
+
+model EventLog {
+  id           BigInt        @id @default(autoincrement())
+  name         String
+  userId       BigInt
+  companyId    BigInt?
+  isEnterprise Boolean       @default(false)
+  moduleType   LogModuleType
+  moduleId     BigInt?
+  deviceId     BigInt
+  eventType    String? // e.g., "user_login", "data_update
+  category     String? // e.g., "authentication", "data_change"
+  severity     String // e.g., "info", "warning", "error"
+  description  String? // optional message or description
+  status       String? // e.g., "success", "failure", "pending"
+  oldValue     Json?
+  newValue     Json?
+
+  action    String
+  isDeleted Boolean       @default(false)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  deletedAt DateTime?
+  device    DeviceHistory @relation(fields: [deviceId], references: [id])
+
+  @@index([deviceId])
+  @@index([name])
+  @@index([userId])
+  @@map("event_logs")
+}

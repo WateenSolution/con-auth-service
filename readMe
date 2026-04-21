@@ -1,0 +1,54 @@
+Step 1
+docker run -d \                                  
+  --name wdp2-auth-service \
+  -e POSTGRES_DB=wdp2_auth_db \
+  -e POSTGRES_USER=postgres \
+  -e POSTGRES_PASSWORD=admin@123 \
+  -p 5432:5432 \
+  postgres:15
+
+  Step 2
+
+  docker build --ssh default -t wdp2-auth-service .
+
+
+  Step 3
+# If not created docker network
+  docker network create wdp2-network   (Optional)
+
+docker run -d \
+  --name auth-service \
+  --network wdp2-network \
+  --env DOCKER=true \
+  --env NODE_ENV=development \
+  --env-file .env.common \
+  --env-file .env \
+  -p 4000:4000 \
+  wdp2-auth-service
+
+  Step 4
+  docker logs -f auth-service
+
+# Exceptional Steps
+
+docker run -d \                     
+  --name wdp2-auth-service-app \
+  --link wdp2-auth-service:postgres \
+  -p 4000:4000 \
+  -e DB_HOST=postgres \
+  -e DB_PORT=5432 \
+  -e DB_USER=postgres \
+  -e DB_PASSWORD=admin@123 \
+  -e DB_NAME=wdp2_auth_db \
+  wdp2-auth-service
+
+
+
+   docker run \
+  --env DOCKER=true \
+  --env NODE_ENV=development \
+  --env-file .env.common \
+  --env-file .env \
+  -p 4000:4000 \
+  wdp2-auth-service
+  
